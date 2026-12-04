@@ -199,6 +199,7 @@ type
        MangActual:Integer;
        MangAnterior:Integer;
        HoraTotales:TDateTime;
+       SwTotalesLeidos:boolean; // totales en memoria sin despacho posterior
      end;
 
      RegCmnd = record
@@ -872,7 +873,9 @@ begin
                    SwA:=true; //CAMBIO
                  estatusant:=estatus;
                  estatus:=StrToIntDef(ss[xpos],0);
-                 
+                 if estatus<>1 then
+                   SwTotalesLeidos:=False;
+
                  // actualiza estatus en el JSON
                  ActualizaCampoJSON(xpos, 'Estatus', estatus);
 
@@ -928,6 +931,7 @@ begin
                        SwCargando:=true;
                        SwDesp:=False;
                        SwPidiendoTotales:=False;
+                       SwTotalesLeidos:=False;
                      end;
                    3:begin
                        descestat:='Fin de Venta';       // EOT
@@ -1252,6 +1256,9 @@ begin
                    end;
                  end;
                  ApplyTotalLitrosToJSON(xpos,TotalLitros);
+                 SwTotalesLeidos:=True;
+                 for i:=1 to nocomb do if SwTotales[i] then
+                   SwTotalesLeidos:=False;
                end;
              end;
            except
@@ -1269,6 +1276,9 @@ begin
                    TotalLitros[i]:=StrToFloat(copy(lin,6,10))/100;
                  end;
                  ApplyTotalLitrosToJSON(xpos,TotalLitros);
+                 SwTotalesLeidos:=True;
+                 for i:=1 to nocomb do if SwTotales[i] then
+                   SwTotalesLeidos:=False;
                end;
              end;
            except
@@ -1929,6 +1939,7 @@ begin
       SwAutorizada:=false;
       SwAutorizando:=false;
       SwPidiendoTotales:=False;
+      SwTotalesLeidos:=False;
       for j:=1 to MCxP do begin
         TotalLitros[j]:=0;
         swmapea[j]:=false;
@@ -2334,7 +2345,7 @@ end;
 
 procedure Togcvdispensarios_pam.TotalesBomba(folio:Integer; msj: string);
 var
-  xpos,xfolioCmnd:Integer;
+  xpos,xfolioCmnd,i:Integer;
   valor:string;
 begin
   try
@@ -2345,6 +2356,20 @@ begin
     end;
 
     xfolioCmnd:=EjecutaComando('TOTAL'+' '+IntToStr(xpos));
+
+    // Sin despacho desde la ultima lectura, el comando se resuelve con los totales en memoria
+    if (xfolioCmnd>0) and (xpos<=MaxPosCarga) and (TPosCarga[xpos].SwTotalesLeidos) then begin
+      for i:=1 to 200 do if (TabCmnd[i].SwActivo) and (TabCmnd[i].folio=xfolioCmnd) then begin
+        with TPosCarga[xpos] do
+          TabCmnd[i].Respuesta:='OK'+FormatFloat('0.000',ToTalLitros[1])+'|'+FormatoMoneda(ToTalLitros[1]*LPrecios[TCombx[1]])+'|'+
+                                     FormatFloat('0.000',ToTalLitros[2])+'|'+FormatoMoneda(ToTalLitros[2]*LPrecios[TCombx[2]])+'|'+
+                                     FormatFloat('0.000',ToTalLitros[3])+'|'+FormatoMoneda(ToTalLitros[3]*LPrecios[TCombx[3]])+'|';
+        TabCmnd[i].SwNuevo:=false;
+        TabCmnd[i].SwResp:=true;
+        AgregaLog(LlenaStr(TabCmnd[i].Comando,'I',40,' ')+' Respuesta: '+TabCmnd[i].Respuesta);
+        Break;
+      end;
+    end;
 
     valor:=IfThen(xfolioCmnd>0, 'True', 'False');
 
@@ -2389,6 +2414,7 @@ var
     haspPath  : string;
     haspResult: string;
     haspMessage:string;
+    i:integer;
 begin
   try
 //    if GSentinelKey <> '' then begin
@@ -2428,6 +2454,8 @@ begin
     end;
 
     detenido:=False;
+    for i:=1 to MaxPosCarga do
+      TPosCarga[i].SwTotalesLeidos:=False;
     estado:=1;
     Timer1.Enabled:=True;
     Timer2.Enabled:=False;
