@@ -1435,8 +1435,14 @@ begin
     PonPuertoPos(xPosCarga);
     stComando:= char(ControlByte(xPosCarga,0))+char(9*16+7)+#0+#0+#0;
     DataBlock:=EmpacaWayne(stComando);
-    if ( ( TransmiteComando1(DataBlock) ) and ( length(sRespuesta)=13 ) ) then
-      result:=true;
+    if SegmActual=1 then begin
+      if ( ( TransmiteComando1(DataBlock) ) and ( length(sRespuesta)=13 ) ) then
+        result:=true;
+    end
+    else begin
+      if ( ( TransmiteComando2(DataBlock) ) and ( length(sRespuesta2)=13 ) ) then
+        result:=true;
+    end;
   except
     on e:Exception do begin
       AgregaLog('Error ReanudaDespacho: '+e.Message);
@@ -1906,8 +1912,14 @@ begin
     PonPuertoPos(xPosCarga);
     stComando:= char(ControlByte(xPosCarga,0))+char(8*16+15)+char(0)+#0+#0;         // 08 8F 00 00 00
     DataBlock:=EmpacaWayne(stComando);
-    if ( ( TransmiteComando1(DataBlock) ) and ( length(sRespuesta)=13 ) ) then
-      result:=true;
+    if SegmActual=1 then begin
+      if ( ( TransmiteComando1(DataBlock) ) and ( length(sRespuesta)=13 ) ) then
+        result:=true;
+    end
+    else begin
+      if ( ( TransmiteComando2(DataBlock) ) and ( length(sRespuesta2)=13 ) ) then
+        result:=true;
+    end;
   except
     on e:Exception do begin
       AgregaLog('Error Autoriza: '+e.Message);
@@ -1934,8 +1946,14 @@ begin
         xposfis:=TPosCarga[xposcarga].TPosx[xpm];
       stComando:= char(ControlByte(xPosCarga,0))+char(128+8+xposfis-1)+char(0)+#0+#0;         // 08 8F 00 00 00
       DataBlock:=EmpacaWayne(stComando);
-      if ( ( TransmiteComando1(DataBlock) ) and ( length(sRespuesta)=13 ) ) then
-        result:=true;
+      if SegmActual=1 then begin
+        if ( ( TransmiteComando1(DataBlock) ) and ( length(sRespuesta)=13 ) ) then
+          result:=true;
+      end
+      else begin
+        if ( ( TransmiteComando2(DataBlock) ) and ( length(sRespuesta2)=13 ) ) then
+          result:=true;
+      end;
     end;
   except
     on e:Exception do begin
