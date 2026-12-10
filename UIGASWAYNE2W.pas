@@ -186,6 +186,7 @@ type
        TMang        :array[1..MCxP] of integer;
        TotalLitros  :array[1..MCxP] of real;
        SwLeeTotales :array[1..MCxP] of boolean;
+       SwTotalesLeidos :boolean; // totales en memoria sin despacho posterior
        ReintentosTotal :array[1..MCxP] of integer; // portado desde version X
 
        TCambioPrecN1:boolean;
@@ -627,6 +628,7 @@ begin
         ReintentosTotal[j]:=0;
         TPrecio[j]:=0;
       end;
+      SwTotalesLeidos:=false;
       SwDeshabil:=false;
       SwRecibida:=false;
       ModoOpera:='Prepago';
@@ -2701,6 +2703,7 @@ begin
                         ContadorAlarma:=0;
                         if estatus=2 then begin
                           swdesp:=true;
+                          SwTotalesLeidos:=false;
                           // Una nueva venta vuelve a habilitar la deteccion de su
                           // propio fin de venta, aunque la anterior ya se pago.
                           // (portado desde version X)
@@ -2719,6 +2722,7 @@ begin
                           Swleeventa:=true;
                           for j:=1 to TPosCarga[PosCiclo].NoComb do
                             SwLeeTotales[j]:=true;
+                          SwTotalesLeidos:=false;
                           SinComunicacion := False;
                         end;
                         if (EstatusAnt in [3,4])and(Estatus=1) then begin
@@ -2815,6 +2819,9 @@ begin
                         AgregaLog('R> '+FormatFloat('###,###,##0.00',xTotalLitros));
                         SwLeeTotales[MangCiclo]:=false;
                         ReintentosTotal[MangCiclo]:=0;
+                        SwTotalesLeidos:=true;
+                        for j:=1 to NoComb do if SwLeeTotales[j] then
+                          SwTotalesLeidos:=false;
                       end
                       else begin
                         // Reintenta la lectura del totalizador antes de darla
@@ -3866,7 +3873,7 @@ end;
 procedure Togcvdispensarios_wayne2w.TotalesBomba(folio: Integer;
   msj: string);
 var
-  xpos,xfolioCmnd:Integer;
+  xpos,xfolioCmnd,i:Integer;
   valor:string;
 begin
   try
@@ -3877,6 +3884,20 @@ begin
     end;
 
     xfolioCmnd:=EjecutaComando('TOTAL'+' '+IntToStr(xpos));
+
+    // Sin despacho desde la ultima lectura, el comando se resuelve con los totales en memoria
+    if (xfolioCmnd>0) and (xpos<=MaxPosCarga) and (TPosCarga[xpos].SwTotalesLeidos) then begin
+      for i:=1 to 200 do if (TabCmnd[i].SwActivo) and (TabCmnd[i].folio=xfolioCmnd) then begin
+        with TPosCarga[xpos] do
+          TabCmnd[i].Respuesta:='OK'+FormatFloat('0.000',ToTalLitros[1])+'|'+FormatoMoneda(ToTalLitros[1]*LPrecios[TComb[1]])+'|'+
+                                     FormatFloat('0.000',ToTalLitros[2])+'|'+FormatoMoneda(ToTalLitros[2]*LPrecios[TComb[2]])+'|'+
+                                     FormatFloat('0.000',ToTalLitros[3])+'|'+FormatoMoneda(ToTalLitros[3]*LPrecios[TComb[3]]);
+        TabCmnd[i].SwNuevo:=false;
+        TabCmnd[i].SwResp:=true;
+        AgregaLog(LlenaStr(TabCmnd[i].Comando,'I',40,' ')+' Respuesta: '+TabCmnd[i].Respuesta);
+        Break;
+      end;
+    end;
 
     valor:=IfThen(xfolioCmnd>0, 'True', 'False');
 

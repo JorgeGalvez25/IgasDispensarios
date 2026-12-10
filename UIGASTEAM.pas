@@ -157,7 +157,6 @@ type
   end;
 
 const
-  MaxSegTotalesVigentes=30; // Segundos que una lectura de totales posterior al fin de venta sirve para responder TOTAL
   MaxIntentosTotales=5;     // Reintentos de A9 rechazados por el dispensario
 
 type
@@ -1713,6 +1712,7 @@ begin
                    end;
                  5:begin
                      IniciaCarga:=true;
+                     HoraTotales:=0;
                      if not SwCargando then
                        SwCargaPreset:=true;
                      swcargando:=true;
@@ -2126,11 +2126,10 @@ begin
         else with TPosCarga[xpos] do begin
           if TabCmnd[xcmnd].SwNuevo then begin
             TabCmnd[xcmnd].SwNuevo:=false;
-            // Se reutiliza la lectura si se tomo despues del fin de la ultima venta y la posicion no ha vuelto a despachar;
-            // en otro caso se fuerzan A9 frescos.
+            // Se reutiliza la lectura si se tomo despues del fin de la ultima venta y la posicion no ha vuelto a despachar
+            // ni perdido comunicacion; en otro caso se fuerzan A9 frescos.
             if not ((not SwEsperandoTotales)and(not SwCargando)and(not SwLecturaFinalPendiente)and(Estatus in [1,7,8])
-                    and(HoraFinVenta>0)and(HoraTotales>HoraFinVenta)
-                    and(SecondsBetween(Now,HoraTotales)<=MaxSegTotalesVigentes)) then begin
+                    and(HoraTotales>HoraFinVenta)) then begin
               SwCargaTotales:=True;
               SwEsperandoTotales:=True;
               TotalesPendientes:=NoComb;
@@ -2339,8 +2338,10 @@ begin
         CheckSumB:=true;
         for xpos:=1 to MaxPosCarga do
           with TPosCarga[xpos] do begin
-            if ContEsperaB>=3 then
+            if ContEsperaB>=3 then begin
               estatus:=0;
+              HoraTotales:=0;
+            end;
             if posactual>=10 then
               posactual:=(posactual)mod(10);
             LineaTimer:=LineaTimer+inttostr(PosActual)+inttostr(estatus);

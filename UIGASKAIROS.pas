@@ -180,6 +180,7 @@ type
        SwRepitePos,
        //swaux,
        SwPreset       :boolean;
+       SwTotalesLeidos:boolean; // totales en memoria sin despacho posterior
        HoraNivelPrecio:TDateTime;
 
        StPresetPos,
@@ -1003,6 +1004,7 @@ begin
       end;
       SwDeshabil:=false;
       SwTotales:=true;
+      SwTotalesLeidos:=false;
       SwLeeVenta:=true;
       SwFinVenta:=false;
       SwNivelPrecio:=true;
@@ -1393,7 +1395,7 @@ end;
 
 function Togcvdispensarios_kairos.TotalesBomba(msj: string): string;
 var
-  xpos,xfolioCmnd:Integer;
+  xpos,xfolioCmnd,i:Integer;
   valor:string;
 begin
   try
@@ -1404,6 +1406,19 @@ begin
     end;
 
     xfolioCmnd:=EjecutaComando('TOTAL'+' '+IntToStr(xpos));
+    // Sin despacho desde la ultima lectura, el comando se resuelve con los totales en memoria
+    if (xfolioCmnd>0) and (xpos<=MaxPosCarga) and (TPosCarga[xpos].SwTotalesLeidos) then begin
+      for i:=1 to 200 do if (TabCmnd[i].SwActivo) and (TabCmnd[i].folio=xfolioCmnd) then begin
+        with TPosCarga[xpos] do
+          TabCmnd[i].Respuesta:='OK'+FormatFloat('0.000',ToTalLitros[1])+'|'+FormatoMoneda(ToTalLitros[1]*LPrecios[TComb[1]])+'|'+
+                                     FormatFloat('0.000',ToTalLitros[2])+'|'+FormatoMoneda(ToTalLitros[2]*LPrecios[TComb[2]])+'|'+
+                                     FormatFloat('0.000',ToTalLitros[3])+'|'+FormatoMoneda(ToTalLitros[3]*LPrecios[TComb[3]])+'|';
+        TabCmnd[i].SwNuevo:=false;
+        TabCmnd[i].SwResp:=true;
+        AgregaLog(LlenaStr(TabCmnd[i].Comando,'I',40,' ')+' Respuesta: '+TabCmnd[i].Respuesta);
+        Break;
+      end;
+    end;
 
     valor:=IfThen(xfolioCmnd>0, 'True', 'False');
 
@@ -1554,6 +1569,7 @@ begin
                   HoraNivelPrecio:=Now+5*TMSegundo;
                   Swleeventa:=true;
                   SwTotales:=true;
+                  SwTotalesLeidos:=false;
                 end;
                 if (estatus=0)and(not swestatus0) then begin
                   Estatus:=EstatusAnt;
@@ -1565,8 +1581,10 @@ begin
                   swcargando:=false;
                   if EsperaFinVenta=1 then
                     Estatus:=4
-                  else
+                  else begin
                     SwTotales:=true;
+                    SwTotalesLeidos:=false;
+                  end;
                 end;
                 if SwAutoriza then begin
                   SwAutoriza:=false;
@@ -1679,6 +1697,7 @@ begin
                   end;
                   AgregaLog('R> '+FormatFloat('###,###,##0.00',TotalLitros[1])+' / '+FormatFloat('###,###,##0.00',TotalLitros[2])+' / '+FormatFloat('###,###,##0.00',TotalLitros[3]));
                   SwTotales:=false;
+                  SwTotalesLeidos:=true;
                 end;
               end
               else begin
@@ -1697,6 +1716,7 @@ begin
                   end;
                   AgregaLog('R> '+FormatFloat('###,###,##0.00',TotalLitros[1])+' / '+FormatFloat('###,###,##0.00',TotalLitros[2])+' / '+FormatFloat('###,###,##0.00',TotalLitros[3]));
                   SwTotales:=false;
+                  SwTotalesLeidos:=true;
                 end;
               end;
             end;
@@ -1734,7 +1754,10 @@ L01:
       SwPasoBien:=true;
       with TPosCarga[PosCiclo] do begin
         case estatus of
-          2:swcargando:=true;
+          2:begin
+              swcargando:=true;
+              SwTotalesLeidos:=false;
+            end;
           3:if NumPaso=1 then begin
               SwLeeVenta:=true;
               ContLeeVenta:=0;
